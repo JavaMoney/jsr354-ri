@@ -324,7 +324,7 @@ class LoadableHttpResource implements DataStreamFactory {
                     if (proxyType == null) {
                         proxyType = Proxy.Type.HTTP.name();
                     }
-                    Proxy proxy = new Proxy(Proxy.Type.valueOf(proxyType.toUpperCase()),
+                    Proxy proxy = new Proxy(Proxy.Type.valueOf(proxyType.toUpperCase(Locale.ROOT)),
                             InetSocketAddress.createUnresolved(proxyHost, Integer.parseInt(proxyPort)));
                     builder = builder.proxy(proxy);
                 }
