@@ -109,29 +109,11 @@ final class DefaultCashRounding implements MonetaryRounding, Serializable {
         int scale = this.context.getInt(SCALE_KEY);
         RoundingMode roundingMode = this.context.get(RoundingMode.class);
         BigDecimal num = amount.getNumber().numberValue(BigDecimal.class).setScale(scale, roundingMode);
-        // 2 evaluate minor units and remainder
-        long minors = num.movePointRight(num.scale()).longValueExact();
-        int minimalMinors = this.context.getInt(MINMINORS_KEY);
-        long factor = minors / minimalMinors;
-        long low = minimalMinors * factor;
-        long high = minimalMinors * (factor + 1);
-        if (minors - low > high - minors) {
-            minors = high;
-        } else if (minors - low < high - minors) {
-            minors = low;
-        } else {
-            switch (roundingMode) {
-                case HALF_UP:
-                case UP:
-                case HALF_EVEN:
-                    minors = high;
-                    break;
-                default:
-                    minors = low;
-            }
-        }
+        // 2 round the signed number of cash increments
+        BigDecimal increment = BigDecimal.valueOf(context.getInt(MINMINORS_KEY), scale);
+        BigDecimal rounded = num.divide(increment, 0, roundingMode).multiply(increment);
         return amount.getFactory().setCurrency(amount.getCurrency())
-                .setNumber(BigDecimal.valueOf(minors, scale)).create();
+                .setNumber(rounded).create();
     }
 
     @Override
