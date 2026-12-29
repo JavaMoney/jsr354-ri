@@ -32,6 +32,7 @@ import java.util.logging.Logger;
 import static java.util.Objects.requireNonNull;
 import static org.javamoney.moneta.format.AmountFormatParams.GROUPING_GROUPING_SEPARATORS;
 import static org.javamoney.moneta.format.AmountFormatParams.GROUPING_SIZES;
+import static org.javamoney.moneta.format.AmountFormatParams.PATTERN;
 import static org.javamoney.moneta.spi.MoneyUtils.replaceNbspWithSpace;
 
 /**
@@ -106,33 +107,50 @@ final class AmountNumberToken implements FormatToken {
         return partialNumberPattern;
     }
 
+    private DecimalFormat formatFor(MonetaryAmount amount) {
+        if (amountFormatContext.getText(PATTERN) != null) {
+            return formatFormat;
+        }
+        int digits = amount.getCurrency().getDefaultFractionDigits();
+        if (digits < 0 || (digits == formatFormat.getMinimumFractionDigits()
+                && digits == formatFormat.getMaximumFractionDigits())) {
+            return formatFormat;
+        }
+        // Keep the locale's pattern intact for the next amount.
+        DecimalFormat format = (DecimalFormat) formatFormat.clone();
+        format.setMinimumFractionDigits(digits);
+        format.setMaximumFractionDigits(digits);
+        return format;
+    }
+
     @Override
     public void print(Appendable appendable, MonetaryAmount amount)
             throws IOException {
+        DecimalFormat format = formatFor(amount);
         int[] groupSizes = amountFormatContext.get(GROUPING_SIZES, int[].class);
         if (groupSizes == null || groupSizes.length == 0) {
-            String preformattedValue = formatFormat.format(amount.getNumber().numberValue(BigDecimal.class));
+            String preformattedValue = format.format(amount.getNumber().numberValue(BigDecimal.class));
             appendable.append(preformattedValue);
             return;
         }
-        formatFormat.setGroupingUsed(false);
-        String preformattedValue = formatFormat.format(amount.getNumber().numberValue(BigDecimal.class));
-        String[] numberParts = splitNumberParts(formatFormat, preformattedValue);
-        if (numberParts.length != 2) {
+        format.setGroupingUsed(false);
+        String preformattedValue = format.format(amount.getNumber().numberValue(BigDecimal.class));
+        String[] numberParts = splitNumberParts(format, preformattedValue);
+        if (numberParts.length != 2 && amountFormatContext.getText(PATTERN) != null) {
             appendable.append(preformattedValue);
         } else {
             if (Objects.isNull(numberGroup)) {
                 char[] groupChars = amountFormatContext.get(GROUPING_GROUPING_SEPARATORS, char[].class);
                 if (groupChars == null || groupChars.length == 0) {
-                    char groupingSeparator = formatFormat.getDecimalFormatSymbols().getGroupingSeparator();
+                    char groupingSeparator = format.getDecimalFormatSymbols().getGroupingSeparator();
                     groupChars = new char[]{groupingSeparator};
                 }
                 numberGroup = new StringGrouper(groupChars, groupSizes);
             }
-            preformattedValue = numberGroup.group(numberParts[0])
-                    + formatFormat.getDecimalFormatSymbols()
-                    .getDecimalSeparator() + numberParts[1];
-            appendable.append(preformattedValue);
+            appendable.append(numberGroup.group(numberParts[0]));
+            if (numberParts.length == 2) {
+                appendable.append(format.getDecimalFormatSymbols().getDecimalSeparator()).append(numberParts[1]);
+            }
         }
     }
 

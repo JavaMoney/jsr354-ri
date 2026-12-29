@@ -22,6 +22,7 @@ import static org.javamoney.moneta.format.CurrencyStyle.CODE;
 import static org.testng.Assert.*;
 
 import java.math.BigDecimal;
+import java.util.Currency;
 import java.util.Locale;
 
 import javax.money.CurrencyUnit;
@@ -49,6 +50,46 @@ public class MonetaryFormatsTest {
     private static final int INDIA_JDK_CHANGE = 13;
     private static final String INR_EXPECTED = "INR6,78,90,00,00,00,000.00";
     private static final String INR_EXPECTED_BLANK = "INR 6,78,90,00,00,00,000.00";
+
+    @Test
+    public void testFormatDollarsInJapan() {
+        MonetaryAmountFormat format = MonetaryFormats.getAmountFormat(
+                AmountFormatQueryBuilder.of(Locale.JAPAN).set(CurrencyStyle.SYMBOL).build());
+        String dollar = Currency.getInstance("USD").getSymbol(Locale.JAPAN);
+        assertMoneyFormat(format, Money.of(10.32, "USD"), dollar + "10.32");
+    }
+
+    @Test
+    public void testFormatYenThenDollarsInUS() {
+        MonetaryAmountFormat format = MonetaryFormats.getAmountFormat(
+                AmountFormatQueryBuilder.of(Locale.US).set(CurrencyStyle.SYMBOL).build());
+        assertMoneyFormat(format, Money.of(10, "JPY"), Currency.getInstance("JPY").getSymbol(Locale.US) + "10");
+        assertMoneyFormat(format, Money.of(10.32, "USD"), "$10.32");
+    }
+
+    @Test
+    public void testFormatKeepsExplicitFractionDigits() {
+        MonetaryAmountFormat format = MonetaryFormats.getAmountFormat(AmountFormatQueryBuilder.of(Locale.US)
+                .set(CODE).set(AmountFormatParams.PATTERN, "¤ 0.000").build());
+        assertMoneyFormat(format, Money.of(10, "JPY"), "JPY 10.000");
+    }
+
+    @Test
+    public void testFormatWithCustomGroupingAndDifferentCurrencies() {
+        MonetaryAmountFormat format = MonetaryFormats.getAmountFormat(AmountFormatQueryBuilder.of(Locale.US)
+                .set(CODE).set(AmountFormatParams.GROUPING_SIZES, new int[] {3, 2}).build());
+        assertMoneyFormat(format, Money.of(1234567, "JPY"), "JPY12,34,567");
+        assertMoneyFormat(format, Money.of(1234567, "KWD"), "KWD12,34,567.000");
+    }
+
+    @Test
+    public void testFormatWithLocalizedDigits() {
+        Locale locale = Locale.forLanguageTag("en-US-u-nu-thai");
+        MonetaryAmountFormat format = MonetaryFormats.getAmountFormat(AmountFormatQueryBuilder.of(locale).set(CODE).build());
+        assertTrue(format.format(Money.of(10.32, "USD")).endsWith("๑๐.๓๒"));
+        assertTrue(format.format(Money.of(10, "JPY")).endsWith("๑๐"));
+        assertTrue(format.format(Money.of(10, "XXX")).endsWith("๑๐.๐๐"));
+    }
 
     @Test
     public void testParse_DKK_da() {

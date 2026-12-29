@@ -360,7 +360,9 @@ final class DefaultMonetaryAmountFormat implements MonetaryAmountFormat {
         // Parse the token for
         int first = -1;
         int last = -1;
-        DecimalFormatSymbols syms = format.getDecimalFormatSymbols();
+        // The default pattern comes from toPattern(), which uses non-localized digits.
+        DecimalFormatSymbols syms = amountFormatContext.getText(PATTERN) == null
+                ? DecimalFormatSymbols.getInstance(Locale.ROOT) : format.getDecimalFormatSymbols();
         char[] chars = token.toCharArray();
         int nonMatching = 0;
         for(int i=0; i<chars.length;i++){
